@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Eco Simulation</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    #ui {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.6);
+      color: white;
+      padding: 10px;
+      font-family: Arial;
+    }
+  </style>
+</head>
+<body>
+
+<div id="ui">
+<select id="mode">
+  <option value="all">All Species</option>
+  <option value="no_wolves">No Wolves</option>
+  <option value="no_deer">No Deer</option>
+  <option value="no_bears">No Bears</option>
+  <option value="no_moose">No Moose</option>
+</select>
+<div id="stats"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+let scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa8d5a2);
+scene.fog = new THREE.Fog(0xa8d5a2, 20, 120);
+
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(0,10,15);
+
+let renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// LIGHT
+scene.add(new THREE.AmbientLight(0x88aa88, 0.6));
+let light = new THREE.DirectionalLight(0xffffff, 1);
+light.position.set(10,20,10);
+scene.add(light);
+
+// GROUND
+let ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200,200),
+  new THREE.MeshStandardMaterial({color:0x2f6b2f})
+);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+// SIMPLE TREES (realistic layered cones)
+function tree(x,z){
+  let trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2,0.4,2),
+    new THREE.MeshStandardMaterial({color:0x5a3a1e})
+  );
+  trunk.position.set(x,1,z);
+
+  let leaves = new THREE.Mesh(
+    new THREE.ConeGeometry(1.5,3),
+    new THREE.MeshStandardMaterial({color:0x1f5e2c})
+  );
+  leaves.position.set(x,3,z);
+
+  scene.add(trunk);
+  scene.add(leaves);
+}
+
+for(let i=0;i<80;i++){
+  tree((Math.random()-0.5)*80, (Math.random()-0.5)*80);
+}
+
+// ANIMALS
+let animals = [];
+
+function add(type,x,z,color,speed){
+  let m = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5),
+    new THREE.MeshStandardMaterial({color})
+  );
+  m.position.set(x,0.5,z);
+  m.userData = {type,speed,dir:new THREE.Vector3()};
+  scene.add(m);
+  animals.push(m);
+}
+
+for(let i=0;i<12;i++) add("deer",Math.random()*50-25,Math.random()*50-25,0xc2b280,0.02);
+for(let i=0;i<5;i++) add("wolf",Math.random()*50-25,Math.random()*50-25,0x444444,0.03);
+for(let i=0;i<4;i++) add("bear",Math.random()*50-25,Math.random()*50-25,0x4b2e2e,0.015);
+for(let i=0;i<6;i++) add("moose",Math.random()*50-25,Math.random()*50-25,0x2f4f4f,0.01);
+
+// ECO RULES
+let eco = {deer:12,wolves:5,bears:4,moose:6,veg:1};
+
+function update(mode){
+  eco = {deer:12,wolves:5,bears:4,moose:6,veg:1};
+
+  if(mode==="no_wolves") eco.wolves=0;
+  if(mode==="no_deer") eco.deer=0;
+  if(mode==="no_bears") eco.bears=0;
+  if(mode==="no_moose") eco.moose=0;
+
+  if(eco.deer===0) eco.veg+=2;
+  if(eco.wolves===0) eco.deer+=5;
+  if(eco.bears===0) eco.deer+=2;
+  if(eco.moose===0) eco.veg+=1;
+}
+
+// MOVE
+function move(a){
+  if(Math.random()<0.02){
+    a.userData.dir.set(Math.random()-0.5,0,Math.random()-0.5).normalize();
+  }
+  a.position.add(a.userData.dir.clone().multiplyScalar(a.userData.speed));
+}
+
+// UI
+document.getElementById("mode").onchange=(e)=>update(e.target.value);
+
+update("all");
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  animals.forEach(move);
+
+  document.getElementById("stats").innerHTML =
+  `Deer:${eco.deer} Wolves:${eco.wolves} Bears:${eco.bears} Moose:${eco.moose} Veg:${eco.veg}`;
+
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+
+</body>
+</html>
